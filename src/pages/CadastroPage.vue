@@ -1,230 +1,207 @@
 <template>
-  <q-page class="flex flex-center bg-login">
-    <q-card class="q-pa-lg login-card" style="width: 450px; max-width: 90vw">
-      <!-- Botão Voltar -->
-      <div class="row q-mb-sm">
-        <q-btn
-          flat
-          dense
-          color="black"
-          icon="arrow_back"
-          label="Voltar para o Login"
-          @click="voltarLogin"
-        />
-      </div>
+  <q-page class="q-pa-md">
 
-      <q-tabs
-        v-model="tab"
-        dense
-        class="text-black q-mb-md"
-        active-color="primary"
-        indicator-color="primary"
-        align="justify"
-        narrow-indicator
-      >
-        <q-tab name="cadastro" label="Automação" />
-        <q-tab name="login" label="Login Cadastrador" />
-      </q-tabs>
+    <div class="text-h5 q-mb-lg">
+      Automação INFOPOL
+    </div>
 
-      <q-separator />
+    <!-- CPF -->
 
-      <q-tab-panels v-model="tab" animated class="bg-transparent text-black">
-        <!-- PAINEL DE CADASTRO -->
-        <q-tab-panel name="cadastro" class="q-pa-none q-pt-md">
-          <div class="row items-center q-mb-md">
-            <q-avatar size="40px">
-              <img src="/icons/image.png" />
-            </q-avatar>
-            <div class="q-ml-sm text-subtitle1 text-weight-bold">Automação de Cadastro</div>
-          </div>
+    <q-input
+      v-model="cpf"
+      label="CPF do usuário"
+      filled
+    />
 
-          <q-form @submit="cadastrar" greedy>
-            <q-input
-              filled
-              v-model="nome"
-              label="Nome"
-              :rules="[(val) => !!val || 'Obrigatório']"
-              class="q-mb-sm"
-            />
-            <q-input
-              filled
-              v-model="matricula"
-              label="Matrícula"
-              @update:model-value="(val) => (matricula = val.replace(/\D/g, ''))"
-              :rules="[(val) => !!val || 'Obrigatório']"
-              class="q-mb-sm"
-            />
-            <q-input
-              filled
-              v-model="cpf"
-              label="CPF"
-              mask="###.###.###-##"
-              unmasked-value
-              :rules="[(val) => (val && val.length === 11) || 'CPF inválido']"
-              class="q-mb-sm"
-            />
-            <q-select
-              filled
-              v-model="unidades"
-              :options="opcoesUnidades"
-              label="Unidades"
-              multiple
-              emit-value
-              map-options
-              :rules="[(val) => (val && val.length > 0) || 'Obrigatório']"
-              class="q-mb-sm"
-            />
-            <q-select
-              filled
-              v-model="sistemas"
-              :options="opcoesSistemas"
-              label="Sistemas"
-              multiple
-              emit-value
-              map-options
-              :rules="[(val) => (val && val.length > 0) || 'Obrigatório']"
-              class="q-mb-md"
-            />
-            <q-btn label="CADASTRAR" type="submit" class="full-width bg-black text-white" />
-          </q-form>
-        </q-tab-panel>
+    <q-btn
+      label="Buscar"
+      color="primary"
+      class="q-mt-md"
+      @click="buscar"
+    />
 
-        <!-- PAINEL DE LOGIN -->
-        <q-tab-panel name="login" class="q-pa-none q-pt-md">
-          <div class="text-subtitle1 text-weight-bold q-mb-md">Login do Cadastrador</div>
-          <q-form @submit="loginCadastrador" greedy>
-            <q-input
-              filled
-              v-model="loginCpf"
-              label="CPF"
-              mask="###.###.###-##"
-              unmasked-value
-              :rules="[(val) => (val && val.length === 11) || 'CPF inválido']"
-              class="q-mb-sm"
-            />
-            <q-input
-              filled
-              v-model="loginMatricula"
-              label="Matrícula"
-              :rules="[(val) => !!val || 'Obrigatório']"
-              class="q-mb-sm"
-            />
-            <q-input
-              filled
-              v-model="loginEmail"
-              type="email"
-              label="E-mail"
-              :rules="[(val) => !!val || 'Obrigatório']"
-              class="q-mb-sm"
-            />
-            <q-input
-              filled
-              v-model="loginSenha"
-              type="password"
-              label="Senha"
-              :rules="[(val) => !!val || 'Obrigatório']"
-              class="q-mb-md"
-            />
-            <q-btn label="ENTRAR" type="submit" class="full-width bg-black text-white" />
-          </q-form>
-        </q-tab-panel>
-      </q-tab-panels>
+    <!-- DADOS -->
+
+    <q-card
+      v-if="usuario"
+      class="q-mt-lg"
+    >
+
+      <q-card-section>
+
+        <div class="text-h6">
+          {{ usuario.nome }}
+        </div>
+
+        <div>
+          CPF: {{ usuario.cpf }}
+        </div>
+
+      </q-card-section>
+
     </q-card>
+
+    <!-- UNIDADES -->
+
+    <q-select
+      class="q-mt-lg"
+      filled
+      v-model="unidadeSelecionada"
+      :options="unidades"
+      option-label="nome"
+      option-value="id"
+      label="Selecione a unidade"
+    />
+
+    <!-- EXECUTAR -->
+
+    <q-btn
+      label="Executar Automação"
+      color="positive"
+      class="q-mt-lg"
+      :loading="loading"
+      @click="executar"
+    />
+
   </q-page>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 
-const tab = ref('cadastro')
-const router = useRouter()
+import { ref, onMounted } from "vue";
 
-// Estados Cadastro
-const nome = ref('')
-const matricula = ref('')
-const cpf = ref('')
-const sistemas = ref([])
-const unidades = ref([])
+import { Notify } from "quasar";
 
-// Estados Login
-const loginCpf = ref('')
-const loginMatricula = ref('')
-const loginEmail = ref('')
-const loginSenha = ref('')
+import {
+  buscarUsuario
+} from "../services/usuarios.service";
 
-// Preenchimento Automático do LocalStorage
-onMounted(() => {
-  const savedData = localStorage.getItem('dados_cadastrador')
-  if (savedData) {
-    const parsedData = JSON.parse(savedData)
-    loginCpf.value = parsedData.cpf || ''
-    loginMatricula.value = parsedData.matricula || ''
-    loginEmail.value = parsedData.email || ''
-    loginSenha.value = parsedData.senha || ''
-  }
-})
+import {
+  listarUnidades
+} from "../services/unidades.service";
 
-function voltarLogin() {
-  router.push('/') // Ajuste a rota conforme seu arquivo de rotas
-}
+import {
+  executarAutomacao
+} from "../services/automacao.service";
 
-// Funções de Cadastro e Login mantidas...
-const opcoesSistemas = [
-  { label: 'Infopol', value: 'infopol' },
-  { label: 'SGTI', value: 'sgti' },
-  { label: 'SCPP', value: 'scpp' },
-  { label: 'Legis', value: 'legis' },
-]
-const opcoesUnidades = [
-  { label: 'DHPP', value: 'dhpp' },
-  { label: 'Acadepol', value: 'acadepol' },
-  { label: 'CPC', value: 'cpc' },
-  { label: 'Core', value: 'core' },
-  { label: 'Corregedoria SDS', value: 'corregedoria_sds' },
-]
+const cpf = ref("");
 
-async function cadastrar() {
-  try {
-    const response = await fetch('http://localhost:3000/cadastro', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        nome: nome.value,
-        matricula: matricula.value,
-        cpf: cpf.value,
-        sistemas: sistemas.value,
-        unidades: unidades.value,
-      }),
+const usuario = ref(null);
+
+const unidades = ref([]);
+
+const unidadeSelecionada = ref(null);
+
+const loading = ref(false);
+
+async function carregarUnidades() {
+
+  const response = await listarUnidades();
+
+  unidades.value = response.dados.map(
+    (u) => ({
+      id: u[0],
+      nome: u[1]
     })
-    if (response.ok) {
-      alert('Cadastro realizado com sucesso')
-      router.push('/')
-    }
-  } catch (err) {
-    alert(`Erro: ${err.message}`)
+  );
+
+}
+
+async function buscar() {
+
+  const response = await buscarUsuario(
+    cpf.value
+  );
+
+  if (response.erro) {
+
+    Notify.create({
+      type: "negative",
+      message: response.erro
+    });
+
+    return;
   }
+
+  usuario.value = {
+
+    nome: response.dados[1],
+
+    cpf: response.dados[2]
+
+  };
+
 }
 
-async function loginCadastrador() {
-  console.log('Login:', { cpf: loginCpf.value, email: loginEmail.value })
+async function executar() {
+
+  if (!usuario.value) {
+
+    Notify.create({
+      type: "negative",
+      message: "Busque um usuário"
+    });
+
+    return;
+  }
+
+  if (!unidadeSelecionada.value) {
+
+    Notify.create({
+      type: "negative",
+      message: "Selecione uma unidade"
+    });
+
+    return;
+  }
+
+  loading.value = true;
+
+  try {
+
+    const response = await executarAutomacao(
+
+      usuario.value.cpf,
+
+      unidadeSelecionada.value.id
+
+    );
+
+    if (response.sucesso) {
+
+      Notify.create({
+        type: "positive",
+        message: "Automação iniciada!"
+      });
+
+    } else {
+
+      Notify.create({
+        type: "negative",
+        message: "Erro na automação"
+      });
+
+    }
+
+  } catch {
+
+    Notify.create({
+      type: "negative",
+      message: "Erro ao conectar API"
+    });
+
+  } finally {
+
+    loading.value = false;
+
+  }
+
 }
+
+onMounted(() => {
+
+  carregarUnidades();
+
+});
+
 </script>
-
-<style scoped>
-.bg-login {
-  background-image: url('/icons/PCPEtransparente.png');
-  background-size: cover;
-  background-position: center;
-  min-height: 100vh;
-}
-.login-card {
-  background: rgba(255, 255, 255, 0.85) !important;
-  border-radius: 12px;
-  backdrop-filter: blur(10px);
-}
-:deep(.q-field__label),
-:deep(.q-field__native) {
-  color: black !important;
-}
-</style>
